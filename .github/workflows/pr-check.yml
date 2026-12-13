@@ -40,13 +40,13 @@ jobs:
         run: ./gradlew :composeApp:jvmTest
 
       - name: Run Android unit tests + debug build
-        # No emulator/device needed — testDebugUnitTest runs the shared commonTest suite
+        # No emulator/device needed — testAndroidHostTest runs the shared commonTest suite
         # headlessly on the JVM (826 tests, confirmed passing locally). Previously nothing
         # validated the Android target in CI at all, not even a debug compile.
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || '' }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || '' }}
-        run: ./gradlew :composeApp:testDebugUnitTest :androidApp:assembleDebug
+        run: ./gradlew :composeApp:testAndroidHostTest :androidApp:assembleDebug
 
       - name: Run server tests
         # Previously nothing ran :server:test in CI at all — the mocked route tests, the

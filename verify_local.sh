@@ -24,7 +24,7 @@ fi
 
 # 2. Android Unit Tests
 echo -e "\n[2/4] Running Android Unit Tests..."
-./gradlew :composeApp:testDebugUnitTest
+./gradlew :composeApp:testAndroidHostTest
 if [ $? -eq 0 ]; then
     echo -e "${GREEN}✓ Android Unit Tests Passed${NC}"
 else
@@ -34,7 +34,7 @@ fi
 
 # 3. Android Build Check (Compilation)
 echo -e "\n[3/4] Building Android APK (Dry Run)..."
-./gradlew :composeApp:assembleDebug
+./gradlew :composeApp:assembleAndroidMain
 if [ $? -eq 0 ]; then
     echo -e "${GREEN}✓ Android Compilation Success${NC}"
 else

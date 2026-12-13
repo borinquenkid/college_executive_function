@@ -58,7 +58,7 @@ fi
 echo "--------------------------------------------------"
 echo "Verifying dependencies across all 4 build targets (fresh-checkout simulation)..."
 echo "--------------------------------------------------"
-if ! ./gradlew :composeApp:assembleDebug :iosApp:assemble :server:assemble :androidApp:assembleDebug --refresh-dependencies; then
+if ! ./gradlew :composeApp:assembleAndroidMain :iosApp:assemble :server:assemble :androidApp:assembleDebug --refresh-dependencies; then
     echo -e "${RED}✗ Dependency verification or build failed — fix before releasing (see gradle/verification-metadata.xml).${NC}"
     exit 1
 fi

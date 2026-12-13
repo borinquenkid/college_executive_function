@@ -5,7 +5,14 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
-    androidTarget()
+    android {
+        namespace = "com.borinquenterrier.cef.shared"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTestBuilder {
+            sourceSetTreeName = "test"
+        }
+    }
     jvm()
     iosArm64()
     iosSimulatorArm64()
@@ -27,17 +34,5 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
-    }
-}
-
-android {
-    namespace = "com.borinquenterrier.cef.shared"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-    defaultConfig {
-        minSdk = libs.versions.android.minSdk.get().toInt()
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
     }
 }

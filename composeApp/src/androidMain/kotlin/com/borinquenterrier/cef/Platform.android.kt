@@ -2,12 +2,12 @@ package com.borinquenterrier.cef
 
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.borinquenterrier.cef.db.DriverFactory
-import com.borinquenterrier.college_executive_function.BuildConfig
 import java.io.File
 import java.util.Date
 
@@ -16,7 +16,14 @@ object AndroidAppContext {
 }
 
 actual val isDesktop: Boolean = false
-actual val isDebug: Boolean = BuildConfig.DEBUG
+// The KMP Android library plugin is single-variant and generates no BuildConfig, so debug-ness
+// comes from the installed app's debuggable flag (true for debug builds, false for release).
+// Reads false until MainActivity has set AndroidAppContext.applicationContext.
+actual val isDebug: Boolean
+    get() {
+        val flags = AndroidAppContext.applicationContext?.applicationInfo?.flags ?: return false
+        return flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    }
 actual val platformName: String = "Android"
 
 @Composable

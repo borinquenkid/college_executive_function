@@ -58,7 +58,7 @@ If any item above is unresolved, document it as a named gap in ROADMAP.md under 
 ### Build Verification Protocol
 Whenever a task or feature is reported as "done" (except when specifically running unit tests or Quality Gate checks), verify that all four primary build targets compile successfully:
 ```bash
-./gradlew :composeApp:assembleDebug :iosApp:assemble :server:assemble :androidApp:assembleDebug
+./gradlew :composeApp:assembleAndroidMain :iosApp:assemble :server:assemble :androidApp:assembleDebug
 ```
 Confirm these four builds pass before confirming completion. `:androidApp:assembleDebug` was
 missing from this command until 2026-07-22 — its absence is exactly why a dependency-verification

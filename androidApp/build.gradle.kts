@@ -8,7 +8,6 @@ import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.playPublisher)
 }
@@ -466,6 +465,9 @@ tasks.register("restartAndRun") {
 
 dependencies {
     implementation(project(":composeApp"))
+    // Was composeApp's debugImplementation; the KMP Android library plugin is single-variant,
+    // so the debug-only tooling dependency lives on the app module now.
+    debugImplementation(libs.compose.ui.tooling)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

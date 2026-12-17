@@ -11,4 +11,8 @@ plugins {
     alias(libs.plugins.ktor) apply false
     alias(libs.plugins.kover) apply false
     alias(libs.plugins.sonarqube) apply false
+    // Applied only by :androidApp, but must resolve here too: ktor's plugin puts an old google-auth
+    // on this parent classloader, which shadows the newer one the publisher needs and fails the
+    // Play Store upload with NoSuchMethodError (v3.5.0).
+    alias(libs.plugins.playPublisher) apply false
 }

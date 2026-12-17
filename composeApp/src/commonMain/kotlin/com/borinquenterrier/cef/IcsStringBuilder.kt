@@ -19,7 +19,7 @@ object IcsStringBuilder {
             // Generate timestamp (DTSTAMP)
             sb.append("DTSTAMP:20260603T000000Z\r\n")
 
-            sb.append("SUMMARY:").append(event.title).append("\r\n")
+            sb.append("SUMMARY:").append(escapeText(event.title)).append("\r\n")
 
             // Description
             val descriptionParts = mutableListOf<String>()
@@ -28,7 +28,7 @@ object IcsStringBuilder {
             if (event.warning != null) {
                 descriptionParts.add("Warning: ${event.warning}")
             }
-            sb.append("DESCRIPTION:").append(descriptionParts.joinToString("\\n")).append("\r\n")
+            sb.append("DESCRIPTION:").append(descriptionParts.joinToString("\\n", transform = ::escapeText)).append("\r\n")
 
             when (event) {
                 is TimeEvent -> {
@@ -60,6 +60,15 @@ object IcsStringBuilder {
         sb.append("END:VCALENDAR\r\n")
         return sb.toString()
     }
+
+    /** RFC 5545 §3.3.11 TEXT escaping. Unescaped, a newline in a title ends the property and corrupts the file. */
+    private fun escapeText(text: String): String = text
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\n")
+        .replace('\r', '\n')
+        .replace("\n", "\\n")
 
     private fun formatDateTime(
         date: kotlinx.datetime.LocalDate,

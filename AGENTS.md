@@ -311,6 +311,7 @@ All business logic classes (Models, Agents, Services, and Utilities) MUST have a
 *   **Mocking:** Use `MockK` for unit tests.
 *   **Network Testing:** Use Ktor `MockEngine` to verify API interactions (for Sync services).
 *   **Integration Tests:** Headless IT tests verify full analysis pipelines using real dev keys and in-memory databases.
+*   **Property Tests:** Pure logic with an invariant (parsers, dedup, scheduling, codecs) also gets a `*PropertyTest` in `jvmTest` using `kotest-property` and the generators in `PropertyTestSupport.kt`. They run with `jvmTest` on a fixed seed, so CI is reproducible; hunt for new counterexamples with `./gradlew :composeApp:jvmTest --tests '*PropertyTest' -PpropertySeed=random -PpropertyIterations=10000`. When one fails, fix the code or correct a wrong invariant, and add the counterexample as a plain example test.
 *   **UI Tests:** Compose tests for key screens and dialogs verifying state changes and user interactions.
 
 ### Integration Test Naming Convention

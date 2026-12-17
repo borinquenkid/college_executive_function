@@ -69,4 +69,8 @@ class RetryAfterParserTest : StringSpec({
         val body = "retry after 0 seconds"
         parser.extractRetryAfterMs(body) shouldBe 0L
     }
+
+    "caps an absurd delay at one day instead of overflowing to a negative one" {
+        parser.extractRetryAfterMs("retry after 1198213245837446898") shouldBe 86_400_000L
+    }
 })

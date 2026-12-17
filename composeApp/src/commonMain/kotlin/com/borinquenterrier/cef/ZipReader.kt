@@ -32,6 +32,7 @@ object ZipReader {
             val extraFieldLength = readUInt16(archive, pos + 30)
             val fileCommentLength = readUInt16(archive, pos + 32)
             val localHeaderOffset = readUInt32(archive, pos + 42).toInt()
+            requireRange(archive, pos + 46, fileNameLength)
             val name = archive.decodeToString(pos + 46, pos + 46 + fileNameLength)
 
             if (name == entryName) {
@@ -55,6 +56,7 @@ object ZipReader {
         val fileNameLength = readUInt16(archive, localHeaderOffset + 26)
         val extraFieldLength = readUInt16(archive, localHeaderOffset + 28)
         val dataStart = localHeaderOffset + 30 + fileNameLength + extraFieldLength
+        requireRange(archive, dataStart, compressedSize)
         val compressedBytes = archive.copyOfRange(dataStart, dataStart + compressedSize)
 
         return when (compressionMethod) {
@@ -76,13 +78,22 @@ object ZipReader {
         return null
     }
 
+    /** Offsets and sizes come from the file itself, so a damaged archive can point anywhere. */
+    private fun requireRange(data: ByteArray, offset: Int, length: Int) {
+        if (offset < 0 || length < 0 || offset > data.size - length) {
+            throw ZipException("Truncated or corrupt ZIP archive: $length bytes at offset $offset")
+        }
+    }
+
     private fun readUInt16(data: ByteArray, offset: Int): Int {
+        requireRange(data, offset, 2)
         val lo = data[offset].toInt() and 0xFF
         val hi = data[offset + 1].toInt() and 0xFF
         return lo or (hi shl 8)
     }
 
     private fun readUInt32(data: ByteArray, offset: Int): Long {
+        requireRange(data, offset, 4)
         var result = 0L
         for (i in 0 until 4) {
             result = result or ((data[offset + i].toLong() and 0xFF) shl (8 * i))

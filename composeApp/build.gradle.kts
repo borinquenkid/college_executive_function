@@ -399,6 +399,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotest.runner.junit5)
                 implementation(kotlin("test-junit5"))
+                implementation(libs.kotest.property)
                 implementation(libs.mockk)
                 implementation(libs.kotlinx.datetime)
                 implementation(libs.dotenv.kotlin)
@@ -564,6 +565,11 @@ tasks.withType<Test>().configureEach {
     // extracts each gold-set file.
     project.findProperty("stabilityRuns")?.let {
         systemProperty("stabilityRuns", it)
+    }
+    // Property tests (*PropertyTest) use a fixed seed so CI and release runs are reproducible. To hunt for new
+    // counterexamples: -PpropertySeed=random (or a number to replay a failure) and -PpropertyIterations=<n>.
+    listOf("propertySeed", "propertyIterations").forEach { name ->
+        project.findProperty(name)?.let { systemProperty(name, it) }
     }
     // Pass -PrecordEvalBaseline=true (alongside -PrunAITests=true) to promote the 3 eval-shaped
     // classes' freshly-computed metrics into the checked-in evals/baseline_*.json files (ADR 0004

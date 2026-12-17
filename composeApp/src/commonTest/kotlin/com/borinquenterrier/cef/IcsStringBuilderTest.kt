@@ -228,4 +228,20 @@ class IcsStringBuilderTest : FunSpec({
         ics shouldContain "DTSTART:20260105T080000"
         ics shouldContain "DTEND:20260105T090000"
     }
+
+    test("buildIcsString escapes RFC 5545 special characters in title and warning") {
+        val event = DayEvent(
+            id = "esc-1",
+            title = "Read ch. 1, 2; notes\\\nEND:VEVENT",
+            source = EventSource.MANUAL,
+            date = LocalDate(2026, 6, 12),
+            warning = "late, verify"
+        )
+
+        val ics = IcsStringBuilder.buildIcsString(listOf(event))
+
+        ics shouldContain "SUMMARY:Read ch. 1\\, 2\\; notes\\\\\\nEND:VEVENT\r\n"
+        ics shouldContain "\\nWarning: late\\, verify\r\n"
+        ics.split("\r\n").count { it == "END:VEVENT" } shouldBe 1
+    }
 })

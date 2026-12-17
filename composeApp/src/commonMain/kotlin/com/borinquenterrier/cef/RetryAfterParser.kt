@@ -5,6 +5,8 @@ package com.borinquenterrier.cef
  * Parses both standard HTTP Retry-After headers and inline message text.
  */
 class RetryAfterParser {
+    /** One day: far past any real hint, and keeps the conversion to milliseconds from overflowing. */
+    private val maxRetrySeconds = 86_400L
     private val retryAfterRegex = Regex("""retry[^0-9]*(\d+)""", RegexOption.IGNORE_CASE)
 
     /**
@@ -17,7 +19,7 @@ class RetryAfterParser {
     fun extractRetryAfterMs(errorBody: String): Long {
         val match = retryAfterRegex.find(errorBody)
         return if (match != null) {
-            match.groupValues[1].toLongOrNull()?.let { it * 1000 } ?: 1000L
+            match.groupValues[1].toLongOrNull()?.let { it.coerceAtMost(maxRetrySeconds) * 1000 } ?: 1000L
         } else {
             1000L
         }

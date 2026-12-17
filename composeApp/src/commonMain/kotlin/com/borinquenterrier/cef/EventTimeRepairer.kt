@@ -10,12 +10,20 @@ object EventTimeRepairer {
             event.copy(endTime = LocalTime(plusHourMins / 60, plusHourMins % 60))
         else
             DayEvent(
+                // The id in particular must survive: updateEvent repairs too, and persists by id.
+                id = event.id,
                 title = event.title,
                 source = event.source,
-                date = event.date,
                 category = event.category,
+                syncStatus = event.syncStatus,
+                updatedAt = event.updatedAt,
                 warning = event.warning,
-                gradeWeight = event.gradeWeight
+                studyPlanStart = event.studyPlanStart,
+                gradeWeight = event.gradeWeight,
+                completionStatus = event.completionStatus,
+                sourceId = event.sourceId,
+                date = event.date,
+                recurrence = event.recurrence
             )
     }
 }

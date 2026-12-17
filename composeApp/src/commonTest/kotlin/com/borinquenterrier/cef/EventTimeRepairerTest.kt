@@ -87,4 +87,20 @@ class EventTimeRepairerTest : FunSpec({
         )
         EventTimeRepairer.repair(day) shouldBeSameInstanceAs day
     }
+
+    test("keeps id, sync and completion state when converting to DayEvent on overflow") {
+        val e = event(time(23, 30), time(22, 0)).copy(
+            id = "google-1",
+            syncStatus = SyncStatus.LOCAL_ONLY,
+            completionStatus = CompletionStatus.COMPLETED,
+            sourceId = "syllabus.pdf",
+            updatedAt = 42
+        )
+        val repaired = EventTimeRepairer.repair(e) as DayEvent
+        repaired.id shouldBe "google-1"
+        repaired.syncStatus shouldBe SyncStatus.LOCAL_ONLY
+        repaired.completionStatus shouldBe CompletionStatus.COMPLETED
+        repaired.sourceId shouldBe "syllabus.pdf"
+        repaired.updatedAt shouldBe 42
+    }
 })

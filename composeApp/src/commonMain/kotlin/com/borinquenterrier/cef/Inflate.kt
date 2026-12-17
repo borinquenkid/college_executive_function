@@ -89,23 +89,20 @@ object Inflate {
 
         val allLengths = IntArray(numLiteralCodes + numDistanceCodes)
         var i = 0
+        fun appendRun(length: Int, count: Int) {
+            if (count > allLengths.size - i) throw InflateException("Code length run exceeds table size")
+            repeat(count) { allLengths[i++] = length }
+        }
         while (i < allLengths.size) {
             when (val symbol = codeLengthTable.decode(reader)) {
                 in 0..15 -> allLengths[i++] = symbol
                 16 -> {
                     val repeatCount = reader.readBits(2) + 3
                     if (i == 0) throw InflateException("Repeat code with no previous length")
-                    val previous = allLengths[i - 1]
-                    repeat(repeatCount) { allLengths[i++] = previous }
+                    appendRun(allLengths[i - 1], repeatCount)
                 }
-                17 -> {
-                    val repeatCount = reader.readBits(3) + 3
-                    repeat(repeatCount) { allLengths[i++] = 0 }
-                }
-                18 -> {
-                    val repeatCount = reader.readBits(7) + 11
-                    repeat(repeatCount) { allLengths[i++] = 0 }
-                }
+                17 -> appendRun(0, reader.readBits(3) + 3)
+                18 -> appendRun(0, reader.readBits(7) + 11)
                 else -> throw InflateException("Invalid code length symbol: $symbol")
             }
         }

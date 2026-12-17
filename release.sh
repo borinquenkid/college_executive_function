@@ -55,14 +55,19 @@ fi
 # every one of the 4 build targets before the tag goes out, not just the 3
 # assembleDebug/iosApp/server set the Build Verification Protocol checked before — that set
 # never touched :androidApp at all, which is exactly what both prior failures needed.
+#
+# packageReleaseDmg is the task Release Desktop runs on macOS. The packaging tasks resolve
+# artifacts no other target does, so a Compose upgrade once left every desktop installer
+# unbuildable while the 4 targets above still passed (commit 28eeb29). The Windows and Linux
+# installers can't be built on a Mac, so those are still first exercised in CI.
 echo "--------------------------------------------------"
-echo "Verifying dependencies across all 4 build targets (fresh-checkout simulation)..."
+echo "Verifying dependencies across all 4 build targets + desktop packaging (fresh-checkout simulation)..."
 echo "--------------------------------------------------"
-if ! ./gradlew :composeApp:assembleAndroidMain :iosApp:assemble :server:assemble :androidApp:assembleDebug --refresh-dependencies; then
+if ! ./gradlew :composeApp:assembleAndroidMain :iosApp:assemble :server:assemble :androidApp:assembleDebug :composeApp:packageReleaseDmg --refresh-dependencies; then
     echo -e "${RED}✗ Dependency verification or build failed — fix before releasing (see gradle/verification-metadata.xml).${NC}"
     exit 1
 fi
-echo -e "${GREEN}✓ All 4 build targets verified${NC}"
+echo -e "${GREEN}✓ All 4 build targets and desktop packaging verified${NC}"
 
 echo "--------------------------------------------------"
 echo "Releasing $TAG"

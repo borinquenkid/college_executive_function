@@ -66,7 +66,7 @@ gap (guava-parent, missing from `gradle/verification-metadata.xml`) passed local
 (v3.0.0, v3.0.3) but failed on every CI/Xcode Cloud pipeline that actually configures
 `:androidApp`, which is all of them. A warm local Gradle cache also won't reliably catch a stale
 `verification-metadata.xml` — see `release.sh`'s pre-tag gate (`--refresh-dependencies` across all
-four targets) for the check that actually simulates a fresh CI checkout; this everyday protocol
+four targets plus `:composeApp:packageReleaseDmg`) for the check that actually simulates a fresh CI checkout; this everyday protocol
 is for regular compile-error verification, not a substitute for that gate before tagging a release.
 
 **Even that gate has a blind spot: OS-specific artifact classifiers.** `release.sh` runs on

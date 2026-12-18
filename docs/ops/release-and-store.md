@@ -57,9 +57,22 @@ Store-listing assets and questionnaire drafts live in `branding/play-store/`.
   **Release** config): Xcode Cloud builds each `v*.*.*` tag and sends it to TestFlight internal
   testing only. When it doesn't (it stopped seeing new tags after v3.4.0, Dec 2026), run
   `scripts/ios-testflight-upload.sh <build-number>` from the tagged checkout: it archives and
-  uploads to TestFlight, refusing to run if the tree differs from the tag. Submitting a TestFlight
-  build for App Review is always a manual step in App Store Connect — skipping it is how the App
-  Store stayed on 3.0.9 from July to December 2026 while TestFlight got every release. You
+  uploads to TestFlight, refusing to run if the tree differs from the tag. Neither Xcode Cloud nor
+  App Store Connect submits a build for App Review on its own — skipping that step is how the App
+  Store stayed on 3.0.9 from July to December 2026 while TestFlight got every release.
+  `scripts/ios-submit-for-review.py --build N --whats-new "..."` does it through the App Store
+  Connect API: waits for processing, creates or reuses the version, attaches the build, sets What's
+  New and submits; once approved it goes live at once, like Android (`--release manual` to hold
+  it, `--dry-run` to only check). Passing release notes as the upload script's second argument
+  runs it right after the upload. If Apple refuses with "not in valid state", the script prints
+  the reasons — in Dec 2026 it was Apple's new age-rating questions (social media, dating, shared
+  location), answered No for CEF. Set up the API key with
+  `python3 scripts/store-asc-api-key.py`, which keeps the IDs off screen. The key: App Store Connect →
+  Users and Access → Integrations → App Store Connect API → Team Keys, role **App Manager**. Save
+  the `.p8` (downloadable once) as `~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8`
+  (`chmod 600`), and put the IDs in the Keychain:
+  `security add-generic-password -s college_executive_function -a ASC_KEY_ID -w <KEY_ID>` (same
+  for `ASC_ISSUER_ID`). You
   **cannot have two versions in review at once** (must "remove from review" to swap a build), so
   don't re-submit while a prior version is Waiting for Review.
 - **Android** (Play Console, org account *Borinquen Terrier LLC*, package

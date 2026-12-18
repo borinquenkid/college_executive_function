@@ -4,15 +4,19 @@
 # Fallback for when Xcode Cloud isn't building release tags. Nothing reaches the App Store until
 # someone submits the uploaded build for review in App Store Connect.
 #
-# Usage: scripts/ios-testflight-upload.sh <build-number>
+# Usage: scripts/ios-testflight-upload.sh <build-number> ["What's New text"]
 #   <build-number> must be unique for this version (3.4.0 shipped as build 46).
+#   With What's New text, it then waits for Apple to process the build and submits it for App
+#   Review (scripts/ios-submit-for-review.py; needs the App Store Connect API key). Once
+#   approved, it goes live at once, like Android on the Play Store.
 #
 # Needs: the repo-root .env (Google client IDs and OTLP secrets — Release builds refuse to run
 # without the telemetry ones), SDKMAN's JDK, and Xcode signed in to the Borinquen Terrier LLC team.
 
 set -euo pipefail
 
-BUILD_NUMBER="${1:?usage: $0 <build-number>  (unique for this version; 3.4.0 was 46)}"
+BUILD_NUMBER="${1:?usage: $0 <build-number> [release-notes]  (build unique for this version; 3.4.0 was 46)}"
+WHATS_NEW="${2:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -78,3 +82,10 @@ xcodebuild -exportArchive \
     -allowProvisioningUpdates
 
 echo "Uploaded $VERSION ($BUILD_NUMBER). It appears in TestFlight once Apple finishes processing it."
+
+if [ -n "$WHATS_NEW" ]; then
+    python3 "$ROOT/scripts/ios-submit-for-review.py" --version "$VERSION" --build "$BUILD_NUMBER" --whats-new "$WHATS_NEW"
+else
+    echo "Not submitted for App Review. To submit:"
+    echo "  scripts/ios-submit-for-review.py --build $BUILD_NUMBER --whats-new \"...\""
+fi

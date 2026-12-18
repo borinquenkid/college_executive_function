@@ -9,6 +9,7 @@ the App Store version, attach the build, set "What's New", and submit it for rev
 Usage:
   scripts/ios-submit-for-review.py --build 47 --whats-new "Bug fixes and improvements."
   scripts/ios-submit-for-review.py --build 47 --dry-run        # read-only: show what it would do
+  scripts/ios-submit-for-review.py --next-build                # print the next free build number
 
 The version defaults to MARKETING_VERSION in iosApp/Configuration/Config.xcconfig. Once Apple
 approves it, the version goes live at once, as Android does on the Play Store; pass
@@ -180,6 +181,34 @@ def find_app(asc: Asc) -> str:
     return apps[0]["id"]
 
 
+def next_build_number(asc: Asc, app_id: str) -> int:
+    """One more than the highest build number in use by any upload or Xcode Cloud run.
+
+    Local uploads and Xcode Cloud share one sequence, so taking the larger of the two keeps
+    them from colliding (App Store Connect rejects a repeated build number within a version).
+    Xcode Cloud counts runs that never uploaded, such as failed builds, so it can be ahead.
+    """
+    highest = 0
+    path, params = "/v1/builds", {"filter[app]": app_id, "limit": "200", "fields[builds]": "version"}
+    while path:
+        page = asc.get(path, **params)
+        highest = max([highest] + [int(b["attributes"]["version"]) for b in page["data"]
+                                   if str(b["attributes"].get("version", "")).isdigit()])
+        nxt = page.get("links", {}).get("next")
+        path, params = (nxt.removeprefix(API), {}) if nxt else (None, {})
+    try:
+        product = asc.get(f"/v1/apps/{app_id}/ciProduct")["data"]
+        runs = asc.get(f"/v1/ciProducts/{product['id']}/buildRuns",
+                       **{"limit": "1", "sort": "-number", "fields[ciBuildRuns]": "number"})["data"]
+        highest = max([highest] + [int(r["attributes"]["number"]) for r in runs
+                                   if r["attributes"].get("number") is not None])
+    except AscError as e:
+        # No Xcode Cloud product, or the key can't read it: uploads alone still give a safe floor.
+        print(f"Note: couldn't read Xcode Cloud build numbers ({e}); using uploaded builds only.",
+              file=sys.stderr)
+    return highest + 1
+
+
 def wait_for_build(asc: Asc, app_id: str, version: str, build: str, wait_minutes: int) -> str:
     deadline = time.time() + wait_minutes * 60
     while True:
@@ -265,7 +294,9 @@ def submit(asc: Asc, app_id: str, version_id: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--build", required=True, help="build number, e.g. 47")
+    parser.add_argument("--build", help="build number, e.g. 47")
+    parser.add_argument("--next-build", action="store_true",
+                        help="print the next free build number (uploads and Xcode Cloud) and exit")
     parser.add_argument("--version", help="defaults to MARKETING_VERSION in Config.xcconfig")
     parser.add_argument("--whats-new", help="release notes shown on the App Store (required unless --dry-run)")
     parser.add_argument("--release", choices=["manual", "after-approval"], default="after-approval",
@@ -273,6 +304,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wait-minutes", type=int, default=60, help="how long to wait for processing")
     parser.add_argument("--dry-run", action="store_true", help="read-only: report what would happen")
     args = parser.parse_args(argv)
+    if args.next_build:
+        try:
+            asc = Asc(*load_credentials(), dry_run=True)
+            print(next_build_number(asc, find_app(asc)))
+        except AscError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if not args.build:
+        parser.error("--build is required")
     if not args.dry_run and not (args.whats_new or "").strip():
         parser.error("--whats-new is required (App Review needs release notes for an update)")
 

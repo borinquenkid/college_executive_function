@@ -56,8 +56,10 @@ Store-listing assets and questionnaire drafts live in `branding/play-store/`.
 - **iOS** (App Store Connect, team *Borinquen Terrier LLC* / `F4GSKN4DLP`, signed in the
   **Release** config): Xcode Cloud builds each `v*.*.*` tag and sends it to TestFlight internal
   testing only. When it doesn't (it stopped seeing new tags after v3.4.0, Dec 2026), run
-  `scripts/ios-testflight-upload.sh <build-number>` from the tagged checkout: it archives and
-  uploads to TestFlight, refusing to run if the tree differs from the tag. Neither Xcode Cloud nor
+  `scripts/ios-testflight-upload.sh ["What's New"]` from the tagged checkout: it archives and
+  uploads to TestFlight, refusing to run if the tree differs from the tag. It picks the build
+  number itself — one more than the highest used by any upload *or* Xcode Cloud run (Xcode Cloud
+  counts failed runs too), so the two never collide; pass a number first to override. Neither Xcode Cloud nor
   App Store Connect submits a build for App Review on its own — skipping that step is how the App
   Store stayed on 3.0.9 from July to December 2026 while TestFlight got every release.
   `scripts/ios-submit-for-review.py --build N --whats-new "..."` does it through the App Store

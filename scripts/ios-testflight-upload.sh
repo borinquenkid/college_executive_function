@@ -4,8 +4,9 @@
 # Fallback for when Xcode Cloud isn't building release tags. Nothing reaches the App Store until
 # someone submits the uploaded build for review in App Store Connect.
 #
-# Usage: scripts/ios-testflight-upload.sh <build-number> ["What's New text"]
-#   <build-number> must be unique for this version (3.4.0 shipped as build 46).
+# Usage: scripts/ios-testflight-upload.sh [build-number] ["What's New text"]
+#   Without a build number it asks App Store Connect for the next free one: one more than the
+#   highest used by any upload or Xcode Cloud run, so the two never collide.
 #   With What's New text, it then waits for Apple to process the build and submits it for App
 #   Review (scripts/ios-submit-for-review.py; needs the App Store Connect API key). Once
 #   approved, it goes live at once, like Android on the Play Store.
@@ -15,8 +16,12 @@
 
 set -euo pipefail
 
-BUILD_NUMBER="${1:?usage: $0 <build-number> [release-notes]  (build unique for this version; 3.4.0 was 46)}"
-WHATS_NEW="${2:-}"
+# An all-digit first argument is the build number; anything else is the release notes.
+if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+    BUILD_NUMBER="$1"; WHATS_NEW="${2:-}"
+else
+    BUILD_NUMBER=""; WHATS_NEW="${1:-}"
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -33,6 +38,14 @@ if [ -n "$changed" ]; then
     echo "Working tree differs from $TAG; refusing to upload:" >&2
     echo "$changed" >&2
     exit 1
+fi
+
+if [ -z "$BUILD_NUMBER" ]; then
+    BUILD_NUMBER=$(python3 "$ROOT/scripts/ios-submit-for-review.py" --next-build) || {
+        echo "Couldn't get the next build number from App Store Connect; pass one explicitly." >&2
+        exit 1
+    }
+    echo "Next free build number: $BUILD_NUMBER"
 fi
 
 # Xcode's IPA packaging shells out to whichever `rsync` is first on PATH, and Homebrew's rsync

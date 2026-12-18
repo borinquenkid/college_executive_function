@@ -1,0 +1,80 @@
+#!/bin/bash
+#
+# Archives the iOS app on this Mac and uploads it to App Store Connect (TestFlight).
+# Fallback for when Xcode Cloud isn't building release tags. Nothing reaches the App Store until
+# someone submits the uploaded build for review in App Store Connect.
+#
+# Usage: scripts/ios-testflight-upload.sh <build-number>
+#   <build-number> must be unique for this version (3.4.0 shipped as build 46).
+#
+# Needs: the repo-root .env (Google client IDs and OTLP secrets — Release builds refuse to run
+# without the telemetry ones), SDKMAN's JDK, and Xcode signed in to the Borinquen Terrier LLC team.
+
+set -euo pipefail
+
+BUILD_NUMBER="${1:?usage: $0 <build-number>  (unique for this version; 3.4.0 was 46)}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+XCCONFIG=iosApp/Configuration/Config.xcconfig
+VERSION=$(sed -n 's/^MARKETING_VERSION=//p' "$XCCONFIG")
+TEAM_ID=$(sed -n 's/^TEAM_ID=//p' "$XCCONFIG")
+TAG="v$VERSION"
+
+# Ship exactly the tagged release. Xcode rewrites its Xcode Cloud manifest on its own, which
+# isn't part of the app, so that one folder is allowed to differ.
+git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "No tag $TAG for MARKETING_VERSION=$VERSION" >&2; exit 1; }
+changed=$(git diff --name-only "$TAG" -- . ':!iosApp/iosApp.xcodeproj/xcshareddata/xcodecloud')
+if [ -n "$changed" ]; then
+    echo "Working tree differs from $TAG; refusing to upload:" >&2
+    echo "$changed" >&2
+    exit 1
+fi
+
+# Xcode's IPA packaging shells out to whichever `rsync` is first on PATH, and Homebrew's rsync
+# breaks it ("Copy failed" / upload hangs at "Waiting for App Store Connect analysis response").
+# Point `rsync` at macOS's own /usr/bin/rsync for this run only.
+RSYNC_SHIM=$(mktemp -d)
+trap 'rm -rf "$RSYNC_SHIM"' EXIT
+ln -s /usr/bin/rsync "$RSYNC_SHIM/rsync"
+export PATH="$RSYNC_SHIM:$PATH"
+echo "Using rsync: $(command -v rsync)"
+
+OUT="$ROOT/build/ios-release/$VERSION-$BUILD_NUMBER"
+ARCHIVE="$OUT/CEF.xcarchive"
+mkdir -p "$OUT"
+
+cat > "$OUT/exportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>method</key><string>app-store-connect</string>
+    <key>destination</key><string>upload</string>
+    <key>teamID</key><string>$TEAM_ID</string>
+    <key>signingStyle</key><string>automatic</string>
+    <key>manageAppVersionAndBuildNumber</key><false/>
+    <key>uploadSymbols</key><true/>
+</dict>
+</plist>
+PLIST
+
+echo "Archiving $VERSION ($BUILD_NUMBER) from $TAG..."
+# A generic destination: archiving against a connected iPhone hung in CoreDevice discovery.
+xcodebuild archive \
+    -project iosApp/iosApp.xcodeproj \
+    -scheme iosApp \
+    -configuration Release \
+    -destination 'generic/platform=iOS' \
+    -archivePath "$ARCHIVE" \
+    -allowProvisioningUpdates \
+    CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+echo "Uploading to App Store Connect..."
+xcodebuild -exportArchive \
+    -archivePath "$ARCHIVE" \
+    -exportOptionsPlist "$OUT/exportOptions.plist" \
+    -exportPath "$OUT/export" \
+    -allowProvisioningUpdates
+
+echo "Uploaded $VERSION ($BUILD_NUMBER). It appears in TestFlight once Apple finishes processing it."

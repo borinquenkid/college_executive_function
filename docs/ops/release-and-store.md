@@ -54,9 +54,14 @@ Store-listing assets and questionnaire drafts live in `branding/play-store/`.
 - **Marketing page:** https://borinquenterrier.com/college-executive-function
 - Support/contact: privacy@borinquenterrier.com
 - **iOS** (App Store Connect, team *Borinquen Terrier LLC* / `F4GSKN4DLP`, signed in the
-  **Release** config): archive via Xcode GUI → Organizer → Distribute → App Store Connect →
-  Upload. You **cannot have two versions in review at once** (must "remove from review" to swap
-  a build), so don't re-submit while a prior version is Waiting for Review.
+  **Release** config): Xcode Cloud builds each `v*.*.*` tag and sends it to TestFlight internal
+  testing only. When it doesn't (it stopped seeing new tags after v3.4.0, Dec 2026), run
+  `scripts/ios-testflight-upload.sh <build-number>` from the tagged checkout: it archives and
+  uploads to TestFlight, refusing to run if the tree differs from the tag. Submitting a TestFlight
+  build for App Review is always a manual step in App Store Connect — skipping it is how the App
+  Store stayed on 3.0.9 from July to December 2026 while TestFlight got every release. You
+  **cannot have two versions in review at once** (must "remove from review" to swap a build), so
+  don't re-submit while a prior version is Waiting for Review.
 - **Android** (Play Console, org account *Borinquen Terrier LLC*, package
   `com.borinquenterrier.cef`): `./gradlew :androidApp:bundleRelease` → signed `.aab` at
   `androidApp/build/outputs/bundle/release/` (keystore `cef-release`, configured via
@@ -65,9 +70,9 @@ Store-listing assets and questionnaire drafts live in `branding/play-store/`.
 ### Ops gotchas (cost us time — don't relearn)
 
 - **iOS upload hangs** at *"Waiting for App Store Connect analysis response"* when a Homebrew
-  `rsync` shadows Apple's `/usr/bin/rsync` (Xcode's uploader shells out to it). Fix:
-  `brew uninstall rsync` so PATH falls back to `/usr/bin/rsync`. This Xcode has no transport
-  picker in the Organizer.
+  `rsync` shadows Apple's `/usr/bin/rsync` (Xcode's uploader shells out to it).
+  `scripts/ios-testflight-upload.sh` handles this by putting a link to `/usr/bin/rsync` first on
+  PATH for its own run; for a GUI upload from the Organizer, `brew uninstall rsync` instead.
 - **`eval-corpus` CI** needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` secrets (the
   `generateBuildSecrets` task aborts config without them), plus `CEF_GEMINI_API_KEY` = the
   **BorinquenTerrier paid (Tier 1) Gemini key** for integration tests — the free tier's shared

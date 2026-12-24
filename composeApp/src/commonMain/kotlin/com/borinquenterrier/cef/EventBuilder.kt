@@ -71,6 +71,7 @@ object EventBuilder {
             - Assignment due dates: papers, essays, problem sets, lab reports, projects, presentations
             - Reading deadlines and participation requirements with a due date
             - Class sessions: every scheduled in-person or synchronous meeting listed in the weekly schedule under a specific day (e.g. "Monday: Discuss controlling idea", "Wednesday: WC visit & brainstorming", "Wednesday: Assign Issue Brief #3") → category CLASS. A class session that launches an assignment ("Assign X") or screens content still takes place in person on that day — it is always a CLASS event, NOT a DEADLINE. A note like "(online)" on a video title means the video is online homework, not that the class session is online or should be omitted.
+            - Dated schedule rows are class sessions too, even when no weekday is named. In a row such as "W1  8/25, 27  Intro to Databases I, II", each date is its own CLASS event titled with that date's topic (8/25 "Intro to Databases I", 8/27 "Intro to Databases II"). Extract every such row, not just the ones with something due. If a deadline or exam falls on the same date, extract it as a separate event as well. Break rows are HOLIDAY events, and a finals-week row is not a class session.
             - Semester boundaries: first day, last day, add/drop deadline, withdrawal deadline
             - Holidays and breaks that affect this course
 

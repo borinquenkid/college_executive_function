@@ -47,7 +47,8 @@ class EventGenerationService(
         // v6: citation-year-aware year grounding, dominant-year fallback, no-date-evidence drop,
         //     defaulted-to-today drop, HOLIDAY exempt from the keep-later fold. (Meeting-pattern
         //     application runs after the cache, so it needs no bump.)
-        const val GENERATION_CACHE_VERSION = 6
+        // v7: prompt reads dated schedule rows without weekday names as class sessions.
+        const val GENERATION_CACHE_VERSION = 7
         const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
     }
     /**

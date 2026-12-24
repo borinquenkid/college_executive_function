@@ -137,9 +137,21 @@ object EvalBaselineComparator {
                 "(event-stable also requires the same titles; wording drift breaks it)."
         )
         sb.appendLine()
+        sb.append(stabilityTable(current.perDocument))
+        if (current.perDocumentInApp.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("After the app's repair steps (no semester dates, no school calendar):")
+            sb.appendLine()
+            sb.append(stabilityTable(current.perDocumentInApp))
+        }
+        return sb.toString()
+    }
+
+    private fun stabilityTable(perDocument: Map<String, DocumentStability>): String {
+        val sb = StringBuilder()
         sb.appendLine("| Document | Events (min-max) | Dates | Events | Failed runs | Unstable dates |")
         sb.appendLine("|---|---|---|---|---|---|")
-        current.perDocument.toSortedMap().forEach { (doc, s) ->
+        perDocument.toSortedMap().forEach { (doc, s) ->
             val dates = if (!s.comparable) "n/a" else if (s.dateSetStable) "stable" else "UNSTABLE"
             val events = if (!s.comparable) "n/a" else if (s.eventSetStable) "stable" else "unstable"
             sb.appendLine(

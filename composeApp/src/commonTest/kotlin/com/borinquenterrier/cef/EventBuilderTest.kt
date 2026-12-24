@@ -29,6 +29,12 @@ class EventBuilderTest : StringSpec({
         result.shouldContain("warning")
     }
 
+    "getSourceEventExtractionPrompt treats dated schedule rows without weekday names as class sessions" {
+        val result = EventBuilder.getSourceEventExtractionPrompt("""{"text":"W1 8/25, 27 Intro","type":"TEXT"}""")
+
+        result.shouldContain("Dated schedule rows are class sessions too, even when no weekday is named")
+    }
+
     "getSourceEventExtractionPrompt should include current year context" {
         val fragmentJson = """{"text":"Midterm in March","type":"TEXT"}"""
         val result = EventBuilder.getSourceEventExtractionPrompt(fragmentJson)

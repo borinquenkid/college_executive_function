@@ -159,11 +159,18 @@ class EvalBaselineComparatorTest : FunSpec({
                                 listOf(StabilityEvent("2026-09-01", "A"))
                             )
                         )
+                    ),
+                    perDocumentInApp = mapOf(
+                        "doc_c" to StabilityScorer.score(
+                            listOf(listOf(StabilityEvent("2026-09-01", "A")), listOf(StabilityEvent("2026-09-01", "A")))
+                        )
                     )
                 ),
                 dir
             )
             val report = EvalBaselineComparator.buildReport(dir)
+            report shouldContain "After the app's repair steps"
+            report shouldContain "| doc_c | 1-1 | stable | stable | 0/2 | - |"
             report shouldContain "Extraction stability"
             report shouldContain "1/2 documents date-stable"
             report shouldContain "| doc_a | 1-1 | stable | stable | 0/2 | - |"

@@ -22,12 +22,14 @@ class StabilityEvaluationIntegrationTest : FunSpec({
         val apiKey = resolveApiKey("STABILITY EVALUATION") ?: return@config
         val only = System.getProperty("goldFilter")
         val perDocument = mutableMapOf<String, DocumentStability>()
+        val perDocumentInApp = mutableMapOf<String, DocumentStability>()
+        fun List<Event>.forScoring() = map { StabilityEvent(it.date.toString(), it.title) }
         var modelUsed: String? = null
 
         for (doc in GoldSet.load().filter { only == null || it.id == only }) {
             val text = PdfReader().readSource(GoldSet.pdfFile(doc).absolutePath).joinToString("\n\n") { it.text }
             val fragments = SourceProcessor.process(text)
-            val perRun = (1..runs).map { run ->
+            val rawRuns = (1..runs).map { run ->
                 // Fresh DB and service per run: no analysis cache, no cross-run state.
                 val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
                 AppDatabase.Schema.create(driver)
@@ -40,7 +42,7 @@ class StabilityEvaluationIntegrationTest : FunSpec({
                     }
                     modelUsed = database.appDatabaseQueries.getSelectedModel("preferred_gemini_model")
                         .executeAsOneOrNull() ?: modelUsed
-                    events.map { StabilityEvent(it.date.toString(), it.title) }
+                    events
                 } catch (e: org.opentest4j.TestAbortedException) {
                     throw e
                 } catch (e: Exception) {
@@ -50,7 +52,10 @@ class StabilityEvaluationIntegrationTest : FunSpec({
                     driver.close()
                 }
             }
+            val perRun = rawRuns.map { it?.forScoring() }
             val s = StabilityScorer.score(perRun)
+            val inApp = StabilityScorer.score(rawRuns.map { raw -> raw?.let { AppPipelineReplay.run(it, text).forScoring() } })
+            perDocumentInApp[doc.id] = inApp
             // Diagnostic: show what each run produced on the dates that differ between runs.
             s.unstableDates.forEach { d ->
                 perRun.forEachIndexed { i, run ->
@@ -64,9 +69,13 @@ class StabilityEvaluationIntegrationTest : FunSpec({
                     "events ${if (s.eventSetStable) "STABLE" else "UNSTABLE"}, failed runs ${s.failedRuns}" +
                     if (s.unstableDates.isNotEmpty()) ", unstable dates ${s.unstableDates}" else ""
             )
+            println(
+                "  ${doc.id} in app: events ${inApp.minEvents}-${inApp.maxEvents}, " +
+                    "dates ${if (inApp.dateSetStable) "STABLE" else "UNSTABLE ${inApp.unstableDates}"}"
+            )
         }
 
-        val metrics = StabilityEvalMetrics(runs, perDocument, modelUsed)
+        val metrics = StabilityEvalMetrics(runs, perDocument, modelUsed, perDocumentInApp)
         println(
             "STABILITY: ${metrics.dateStableDocuments}/${metrics.comparableDocuments} documents date-stable, " +
                 "${metrics.eventStableDocuments}/${metrics.comparableDocuments} event-stable over $runs runs"

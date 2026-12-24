@@ -15,9 +15,10 @@ import kotlinx.datetime.plus
  * 1. **Times** — date-only CLASS events on a meeting weekday get the stated class time.
  * 2. **Expansion** — a syllabus that states "MWF 9:00" but has no per-session schedule (Missouri S&T
  *    MATH 4209: "Course Schedule: This will be updated soon") yields no class sessions at all. When
- *    fewer than [SPARSE_CLASS_DATES] class dates were extracted and the student has set a semester
- *    window, sessions are generated on the meeting days, each carrying a warning that it was
- *    inferred. Dates are skipped when they are a holiday/break/no-class day or an exam day in this
+ *    fewer than [SPARSE_CLASS_DATES] class dates were extracted, sessions are generated, each carrying
+ *    a warning that it was inferred. They fall on the dates the syllabus's own schedule lists when it
+ *    has one ([StatedSessionDates], which needs no term dates), else on every meeting day of the
+ *    semester window or the loaded school calendar's term. Dates are skipped when they are a holiday/break/no-class day or an exam day in this
  *    syllabus, fall inside a break range stated in its text, or are an institutional holiday/break in
  *    another loaded source (the school calendar). Generation starts at "classwork begins" and stops at
  *    "last class day" or the Monday of finals week when either is known.
@@ -64,7 +65,7 @@ object MeetingScheduleApplier {
     ): List<Event> {
         val pattern = MeetingPatternParser.parse(sourceText) ?: return events
         val term = window ?: termFromCalendar(events, otherSourcesEvents)
-        val expanded = if (term != null) expandIfSparse(events, pattern, sourceText, term, otherSourcesEvents) else events
+        val expanded = if (isSparse(events)) expand(events, pattern, sourceText, term, otherSourcesEvents) else events
         return if (pattern.hasTime) attachTimes(expanded, pattern) else expanded
     }
 
@@ -82,59 +83,34 @@ object MeetingScheduleApplier {
         }
     }
 
-    private fun expandIfSparse(
+    private fun isSparse(events: List<Event>): Boolean =
+        events.filter { it.category == AcademicCategory.CLASS }.map { it.date }.distinct().size < SPARSE_CLASS_DATES
+
+    private fun expand(
         events: List<Event>,
         pattern: MeetingPattern,
         sourceText: String,
-        window: Pair<LocalDate, LocalDate>,
+        term: Pair<LocalDate, LocalDate>?,
         others: List<Event>
     ): List<Event> {
-        if (events.filter { it.category == AcademicCategory.CLASS }.map { it.date }.distinct().size >= SPARSE_CLASS_DATES) {
-            return events
-        }
-        // No session schedule to source it from: a model CLASS event off the stated meeting days is
-        // invented (MATH 4209, MWF, came back with a Tuesday "Class Session", 2026-09-29).
+        val listed = StatedSessionDates.find(sourceText, pattern.days, events)
+        val window = term ?: listed.takeIf { it.isNotEmpty() }?.let { it.first() to it.last() } ?: return events
+        val hasSchedule = StatedSessionDates.coversTerm(listed, pattern.days, window.first, window.second)
+        if (term == null && !hasSchedule) return events
+
+        // A model CLASS event off the stated meeting days is invented (MATH 4209, MWF, came back with a
+        // Tuesday "Class Session", 2026-09-29).
         val kept = events.filterNot { it.category == AcademicCategory.CLASS && it.date.dayOfWeek !in pattern.days }
         val classDates = kept.filter { it.category == AcademicCategory.CLASS }.map { it.date }.toSet()
-
-        val institutional = others.filter { e -> INSTITUTIONAL_MARKERS.any { it in e.title.lowercase() } }
-        val blocked = mutableSetOf<LocalDate>()
-        for (e in events) {
-            val title = e.title.lowercase()
-            if (e.category == AcademicCategory.HOLIDAY || e.category == AcademicCategory.FINALS ||
-                NO_CLASS_MARKERS.any { it in title }
-            ) blocked += e.date
-            if (BREAK_MARKERS.any { it in title }) blocked += breakSpan(e.date)
-        }
-        for (e in institutional) {
-            blocked += e.date
-            if (BREAK_MARKERS.any { it in e.title.lowercase() }) blocked += breakSpan(e.date)
-        }
-        blocked += textBreakRanges(sourceText, window.first)
-
-        val all = events + others
-        val start = datesOf(all, CLASSES_BEGIN)
-            .filter { it in window.first..window.second }.minOrNull() ?: window.first
-        val lastClassDay = datesOf(all, LAST_CLASS_DAY)
-            .filter { it in window.first..window.second }.minOrNull()
-        // Finals cut the term off only when they are this course's own final or the institution's
-        // exam period — another course's "Final Exam Review" (a class session) must not.
-        val finalsRows = events.filter { FINALS.containsMatchIn(it.title) && !REVIEW.containsMatchIn(it.title) } +
-            others.filter { INSTITUTIONAL_FINALS.containsMatchIn(it.title) }
-        val finalsMonday = datesOf(finalsRows, FINALS)
-            .filter { it in window.first..window.second }.minOrNull()
-            ?.let { it.minus(DatePeriod(days = it.dayOfWeek.isoDayNumber - 1)) }
-        val end = listOfNotNull(window.second, lastClassDay, finalsMonday?.minus(DatePeriod(days = 1))).min()
-
-        val slot = if (pattern.hasTime) "${pattern.start}–${pattern.end}" else ""
-        val daysLabel = pattern.days.sorted().joinToString("/") { it.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }
+        val blocked = blockedDates(events, others) + textBreakRanges(sourceText, window.first)
+        val (start, end) = classBounds(events, others, window)
         val title = courseLabel(sourceText)?.let { "$it class" } ?: "Class meeting"
-        val warning = "Added automatically from the syllabus's stated meeting pattern ($daysLabel $slot)".replace(" )", ")") +
-            " — the syllabus has no session-by-session schedule, so double-check holidays and cancellations."
+        val warning = inferredWarning(pattern, hasSchedule)
 
-        val generated = generateSequence(start) { it.plus(DatePeriod(days = 1)) }
-            .takeWhile { it <= end }
-            .filter { it.dayOfWeek in pattern.days && it !in classDates && it !in blocked }
+        val candidates = if (hasSchedule) listed.asSequence()
+        else generateSequence(start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= end }
+        val generated = candidates
+            .filter { it in start..end && it.dayOfWeek in pattern.days && it !in classDates && it !in blocked }
             .map { date ->
                 DayEvent(
                     title = title, source = EventSource.AI_GENERATED, category = AcademicCategory.CLASS,
@@ -143,6 +119,48 @@ object MeetingScheduleApplier {
             }
             .toList()
         return kept + generated
+    }
+
+    private fun inferredWarning(pattern: MeetingPattern, hasSchedule: Boolean): String {
+        val slot = if (pattern.hasTime) " ${pattern.start}–${pattern.end}" else ""
+        val daysLabel = pattern.days.sorted().joinToString("/") { it.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }
+        val base = "Added automatically from the syllabus's stated meeting pattern ($daysLabel$slot)"
+        return if (hasSchedule) {
+            "$base and the dates in its schedule — see the syllabus for each day's topic."
+        } else {
+            "$base — no dated class schedule was found, so double-check holidays and cancellations."
+        }
+    }
+
+    /** Days without class: this syllabus's holidays, breaks and finals, plus institution-wide days off. */
+    private fun blockedDates(events: List<Event>, others: List<Event>): Set<LocalDate> {
+        val own = events.filter { e ->
+            e.category == AcademicCategory.HOLIDAY || e.category == AcademicCategory.FINALS ||
+                NO_CLASS_MARKERS.any { it in e.title.lowercase() }
+        }
+        val institutional = others.filter { e -> INSTITUTIONAL_MARKERS.any { it in e.title.lowercase() } }
+        return (own + institutional).flatMap { e ->
+            if (BREAK_MARKERS.any { it in e.title.lowercase() }) breakSpan(e.date) else listOf(e.date)
+        }.toSet()
+    }
+
+    /** First and last possible class day inside [window], from "classes begin", "last class day" and finals rows. */
+    private fun classBounds(
+        events: List<Event>,
+        others: List<Event>,
+        window: Pair<LocalDate, LocalDate>
+    ): Pair<LocalDate, LocalDate> {
+        val range = window.first..window.second
+        val all = events + others
+        val start = datesOf(all, CLASSES_BEGIN).filter { it in range }.minOrNull() ?: window.first
+        val lastClassDay = datesOf(all, LAST_CLASS_DAY).filter { it in range }.minOrNull()
+        // Finals cut the term off only when they are this course's own final or the institution's
+        // exam period — another course's "Final Exam Review" (a class session) must not.
+        val finalsRows = events.filter { FINALS.containsMatchIn(it.title) && !REVIEW.containsMatchIn(it.title) } +
+            others.filter { INSTITUTIONAL_FINALS.containsMatchIn(it.title) }
+        val finalsMonday = datesOf(finalsRows, FINALS).filter { it in range }.minOrNull()
+            ?.let { it.minus(DatePeriod(days = it.dayOfWeek.isoDayNumber - 1)) }
+        return start to listOfNotNull(window.second, lastClassDay, finalsMonday?.minus(DatePeriod(days = 1))).min()
     }
 
     /**
